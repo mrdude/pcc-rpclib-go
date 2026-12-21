@@ -76,7 +76,11 @@ func (cl *Client) buildRequestUrl(req *ClientRequest) (urlStr string) {
 		urlStr = "/" + urlStr
 	}
 
-	urlStr += fmt.Sprintf("/%s/%s", req.Call.ApiName, req.Call.OperationName)
+	if req.Call.Namespace == "" {
+		urlStr += fmt.Sprintf("/%s/%s", req.Call.ApiName, req.Call.OperationName)
+	} else {
+		urlStr += fmt.Sprintf("/%s.%s/%s", req.Call.Namespace, req.Call.ApiName, req.Call.OperationName)
+	}
 	return urlStr
 }
 

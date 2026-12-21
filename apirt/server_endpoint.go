@@ -221,6 +221,7 @@ func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *htt
 	ctx = pcommon.WithLoggerContextValue(ctx, pcommon.GetLogger(ctx).With(zap.String("pcc-rpc.call", key.String()))) // attach the call name to the logger
 
 	if span := apitrace.GetSpanContext(httpReq.Context()); span != nil {
+		span.Tags["Namespace"] = key.Namespace
 		span.Tags["ServiceName"] = key.ApiName
 		span.Tags["OperationName"] = key.OperationName
 	}
@@ -301,23 +302,4 @@ func (ep *ServerEndpoint) validateInput(input any) error {
 	}
 
 	return apivalidation.ValidateObject(input)
-}
-
-// TODO export this function?
-func parseCallKey(path string, apiPrefix string) (key CallKey, err error) {
-	path = path[len(apiPrefix)+1:]
-	sp := strings.SplitN(path, "/", 2)
-
-	if len(sp) != 2 {
-		err = &Exception{
-			err:     nil,
-			status:  http.StatusBadRequest,
-			message: "unknown call",
-		}
-		return
-	}
-
-	key.ApiName = sp[0]
-	key.OperationName = sp[1]
-	return
 }
