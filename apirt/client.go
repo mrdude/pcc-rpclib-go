@@ -10,11 +10,14 @@ import (
 	"net/http"
 	"net/textproto"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mrdude/pcc-common"
+	accepthdr "github.com/mrdude/pcc-rpclib-go/apirt/internal/accept-header"
 	"github.com/mrdude/pcc-rpclib-go/apistats"
 	"github.com/mrdude/pcc-rpclib-go/apitrace"
 	"github.com/mrdude/pcc-rpclib-go/apitrace/zipkin"
@@ -50,10 +53,10 @@ type ClientResponse struct {
 type Client struct {
 	urlPrefix string
 
-	httpCl *httpx.Client
+	httpCl     *httpx.Client
+	serializer atomic.Pointer[Serializer]
 
-	Serializer *Serializer        // the serializer that is used for all requests. If nil, we default to JSON serialization
-	Forwarder  apitrace.Forwarder // the forwarder that is used for all requests. If nil, we default to apitrace.GetProcessDefaultForwarder
+	Forwarder apitrace.Forwarder // the forwarder that is used for all requests. If nil, we default to apitrace.GetProcessDefaultForwarder
 }
 
 func NewClient(cl *httpx.Client, urlPrefix string) *Client {
@@ -77,8 +80,8 @@ func (cl *Client) buildRequestUrl(req *ClientRequest) (urlStr string) {
 	return urlStr
 }
 
-func (cl *Client) serializer() *Serializer {
-	if ser := cl.Serializer; ser == nil {
+func (cl *Client) pickSerializer() *Serializer {
+	if ser := cl.serializer.Load(); ser == nil {
 		return GetDefaultSerializer()
 	} else {
 		return ser
@@ -90,6 +93,44 @@ func (cl *Client) forwarder() apitrace.Forwarder {
 		return apitrace.GetProcessDefaultForwarder()
 	} else {
 		return f
+	}
+}
+
+// this is called after every successful request with
+// the value of the server's Accept: header
+// We walk through the list of supported serializers advertised
+// by the server, and pick the first one we support
+func (cl *Client) consumeAcceptHeader(v string) {
+	if v == "" {
+		return
+	}
+
+	directives, err := accepthdr.Parse(v)
+	if err != nil || len(directives) == 0 {
+		// if the server sent an unparsable or empty Accept header, ignore it
+		return
+	}
+
+	// sort the directives by quality value in descending order
+	slices.SortFunc(directives, func(a, b *accepthdr.Directive) int {
+		if a.Quality == b.Quality {
+			return 0
+		} else if a.Quality > b.Quality {
+			return -1
+		} else {
+			return 1
+		}
+	})
+
+	// walk down the list of directives, and choose the first
+	// mime we have a serializer for
+	for _, d := range directives {
+		ser := FindSerializerByMime(d.Mime, nil)
+		if ser != nil {
+			// we found a serializer -- use it for all requests going forward
+			cl.serializer.Store(ser)
+			return
+		}
 	}
 }
 
@@ -109,7 +150,7 @@ func (cl *Client) Do(ctx context.Context, g *errgroup.Group, req *ClientRequest,
 	defer cl.forwarder().SubmitSpan(*span)
 
 	// choose a serializer
-	ser := cl.serializer()
+	ser := cl.pickSerializer()
 
 	// convert the ClientRequest to an *http.Request
 	if req.Param == nil {
@@ -282,6 +323,9 @@ func (cl *Client) Do(ctx context.Context, g *errgroup.Group, req *ClientRequest,
 		err = ex
 		return
 	}
+
+	// parse and interpret the Accept header
+	cl.consumeAcceptHeader(httpResp.Header.Get("Accept"))
 
 	// is this a streaming response?
 	isStreamingResponse := httpResp.Header.Get(streamingHeader) == "resp"
