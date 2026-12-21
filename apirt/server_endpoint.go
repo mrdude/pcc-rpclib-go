@@ -250,7 +250,7 @@ func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *htt
 	gctx = withErrGroup(gctx, g)
 
 	// execute RPC and write response
-	err = invokeOperationWithHooks(gctx, w, req, g, nil, impl.ExecuteRPC)
+	err = invokeOperationWithHooks(gctx, w, req, nil, impl.ExecuteRPC)
 	if err != nil && !isIgnorableError(err) {
 		pcommon.GetLogger(ctx).Error("hooks failed", zap.String("err.type", reflect.TypeOf(err).String()), zap.Error(err))
 	}

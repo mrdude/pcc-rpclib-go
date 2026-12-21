@@ -3,8 +3,6 @@ package apirt
 import (
 	"context"
 	"net/http"
-
-	"golang.org/x/sync/errgroup"
 )
 
 type OperationInput struct {
@@ -18,25 +16,24 @@ type OperationOutput struct {
 	Body       any // a pointer to a serializable object
 }
 
-type OperationHook func(ctx context.Context, w ResponseWriter, req *Request, g *errgroup.Group) error
+type OperationHook func(ctx context.Context, w ResponseWriter, req *Request) error
 
 func invokeOperationWithHooks(
 	ctx context.Context,
 	w ResponseWriter,
 	req *Request,
-	g *errgroup.Group,
 	middleware []OperationHook,
 	impl OperationHook,
 ) (err error) {
 	// execute hooks
 	for _, mwf := range middleware {
-		err = mwf(ctx, w, req, g)
+		err = mwf(ctx, w, req)
 		if err != nil {
 			return
 		}
 	}
 
 	// execute the implementation hook
-	err = impl(ctx, w, req, g)
+	err = impl(ctx, w, req)
 	return err
 }
