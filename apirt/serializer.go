@@ -117,6 +117,11 @@ func GetMsgpackSerializer() *Serializer {
 }
 
 func FindSerializerByMime(mimeType string, defaultSerializer *Serializer) *Serializer {
+	// Technically, I should use a map for this so
+	// that lookups are O(1) instead of O(n)
+	//
+	// However, in practice, the serializers list will
+	// always be pretty short, so n will always be tiny.
 	for _, ser := range serializers {
 		if ser.mime == mimeType {
 			return ser
