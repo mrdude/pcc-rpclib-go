@@ -13,10 +13,13 @@ type Time struct {
 	time.Time
 }
 
-const timestampFormat = "2006-01-02T15:04:05Z"
+var timestampFormats = []string{
+	time.RFC3339Nano,
+	time.RFC3339,
+}
 
 func (t *Time) MarshalJSON() ([]byte, error) {
-	str := t.UTC().Format(timestampFormat)
+	str := t.UTC().Format(timestampFormats[0])
 	return []byte(fmt.Sprintf("\"%s\"", str)), nil
 }
 
@@ -27,11 +30,11 @@ func (t *Time) UnmarshalJSON(js []byte) (err error) {
 		return
 	}
 
-	parsedTime, err := time.Parse(timestampFormat, str)
-	if err != nil {
-		return err
+	for _, layout := range timestampFormats {
+		t.Time, err = time.Parse(layout, str)
+		if err == nil {
+			break
+		}
 	}
-
-	t.Time = parsedTime
-	return nil
+	return err
 }
