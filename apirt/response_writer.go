@@ -3,6 +3,7 @@ package apirt
 import (
 	"context"
 	"encoding/binary"
+	"fmt"
 	"net/http"
 	"sync/atomic"
 
@@ -85,13 +86,12 @@ func (w *responseWriterImpl) WriteMessage(ctx context.Context, body any) (err er
 	// write the message
 	msgBytes, err := w.ser.Marshal(body)
 	if err != nil {
-		panic(err) // TODO handle this better
+		return fmt.Errorf("marshalling object failed: %w", err)
 	}
 
 	_, err = w.writeMessage(message{Payload: msgBytes})
 	if err != nil {
-		pcommon.GetLogger(ctx).Info("writing message failed", zap.Error(err))
-		return
+		return fmt.Errorf("writing message failed: %w", err)
 	}
 
 	w.flush()
