@@ -13,17 +13,20 @@ import (
 	"golang.org/x/crypto/nacl/secretbox"
 )
 
-// Coder is responsible for encoding and decoding tokens to JSON objects
+var _ Coder = (*defaultCoder)(nil)
+var _ Coder = (*encryptingCoder)(nil)
+
+// Coder is responsible for encoding and decoding tokens to strings
 type Coder interface {
-	EncodeJsonToken(target any) *string
-	DecodeJsonToken(encodedToken *string, target any) (isEmpty bool, err error)
+	EncodeToken(target any) string
+	DecodeToken(encodedToken string, target any) (isEmpty bool, err error)
 }
 
 type defaultCoder struct{}
 
-func (*defaultCoder) EncodeJsonToken(target any) *string {
+func (*defaultCoder) EncodeToken(target any) string {
 	if reflect.ValueOf(target).IsNil() {
-		return nil
+		return ""
 	}
 
 	b, err := json.Marshal(target)
@@ -31,15 +34,15 @@ func (*defaultCoder) EncodeJsonToken(target any) *string {
 		panic(err)
 	}
 
-	return new(string(b))
+	return string(b)
 }
 
-func (*defaultCoder) DecodeJsonToken(encodedToken *string, target any) (isEmpty bool, err error) {
-	if encodedToken == nil {
+func (*defaultCoder) DecodeToken(encodedToken string, target any) (isEmpty bool, err error) {
+	if encodedToken == "" {
 		isEmpty = true
 	} else {
 		isEmpty = false
-		err = json.Unmarshal([]byte(*encodedToken), target)
+		err = json.Unmarshal([]byte(encodedToken), target)
 		if err != nil {
 			err = apirt.NewWrappedException(http.StatusBadRequest, "invalid token", err)
 			return
@@ -67,9 +70,9 @@ func NewEncryptingCoder() Coder {
 	}
 }
 
-func (c *encryptingCoder) EncodeJsonToken(target any) *string {
+func (c *encryptingCoder) EncodeToken(target any) string {
 	if reflect.ValueOf(target).IsNil() {
-		return nil
+		return ""
 	}
 
 	// JSON encode
@@ -89,18 +92,18 @@ func (c *encryptingCoder) EncodeJsonToken(target any) *string {
 
 	// base64 encode
 	encodedOut := base64.StdEncoding.EncodeToString(out)
-	return &encodedOut
+	return encodedOut
 }
 
-func (c *encryptingCoder) DecodeJsonToken(encodedToken *string, target any) (isEmpty bool, err error) {
-	if encodedToken == nil {
+func (c *encryptingCoder) DecodeToken(encodedToken string, target any) (isEmpty bool, err error) {
+	if encodedToken == "" {
 		isEmpty = true
 		return
 	}
 
 	// base64 decode
 	var b []byte
-	b, err = base64.StdEncoding.DecodeString(*encodedToken)
+	b, err = base64.StdEncoding.DecodeString(encodedToken)
 	if err != nil {
 		err = apirt.NewWrappedException(http.StatusBadRequest, "invalid token", err)
 		return
