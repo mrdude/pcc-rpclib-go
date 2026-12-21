@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+
+	"github.com/vmihailenco/msgpack/v5"
 )
 
 var _ json.Marshaler = &ByteString{}
@@ -42,5 +44,14 @@ func (b *ByteString) UnmarshalJSON(js []byte) (err error) {
 	}
 
 	b.Buf, err = base64.URLEncoding.DecodeString(str)
+	return err
+}
+
+func (b ByteString) EncodeMsgpack(encoder *msgpack.Encoder) error {
+	return encoder.EncodeBytes(b.Buf)
+}
+
+func (b *ByteString) DecodeMsgpack(decoder *msgpack.Decoder) (err error) {
+	b.Buf, err = decoder.DecodeBytes()
 	return err
 }

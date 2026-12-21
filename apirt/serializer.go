@@ -1,10 +1,12 @@
 package apirt
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 
 	"github.com/mrdude/pcc-rpclib-go/apirt/internal/blockio"
+	"github.com/vmihailenco/msgpack/v5"
 )
 
 const serializerContextKey = contextKey("serializer")
@@ -73,9 +75,29 @@ var blockIOSerializer = &Serializer{
 	emptyBodyFn: func() []byte { return []byte("") },
 }
 
+var msgpackSerializer = &Serializer{
+	name: "msgpack",
+	mime: "application/msgpack",
+	marshalFn: func(v any) ([]byte, error) {
+		var buf bytes.Buffer
+		enc := msgpack.NewEncoder(&buf)
+		enc.SetCustomStructTag("json")
+
+		err := enc.Encode(v)
+		return buf.Bytes(), err
+	},
+	unmarshalFn: func(data []byte, v any) error {
+		dec := msgpack.NewDecoder(bytes.NewReader(data))
+		dec.SetCustomStructTag("json")
+		return dec.Decode(v)
+	},
+	emptyBodyFn: func() []byte { return []byte{128} },
+}
+
 var serializers = []*Serializer{
 	jsonSerializer,
 	blockIOSerializer,
+	msgpackSerializer,
 }
 
 func GetDefaultSerializer() *Serializer {
@@ -84,6 +106,10 @@ func GetDefaultSerializer() *Serializer {
 
 func GetJsonSerializer() *Serializer {
 	return jsonSerializer
+}
+
+func GetMsgpackSerializer() *Serializer {
+	return msgpackSerializer
 }
 
 func FindSerializerByMime(mimeType string, defaultSerializer *Serializer) *Serializer {

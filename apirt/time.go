@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/vmihailenco/msgpack/v5"
 )
 
 var _ json.Marshaler = &Time{}
@@ -37,4 +39,13 @@ func (t *Time) UnmarshalJSON(js []byte) (err error) {
 		}
 	}
 	return err
+}
+
+func (t Time) EncodeMsgpack(encoder *msgpack.Encoder) error {
+	return encoder.EncodeTime(t.Time)
+}
+
+func (t *Time) DecodeMsgpack(decoder *msgpack.Decoder) (err error) {
+	t.Time, err = decoder.DecodeTime()
+	return
 }
