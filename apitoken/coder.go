@@ -3,7 +3,6 @@ package apitoken
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"reflect"
@@ -22,14 +21,20 @@ type Coder interface {
 	DecodeToken(encodedToken string, target any) (isEmpty bool, err error)
 }
 
-type defaultCoder struct{}
+type defaultCoder struct {
+	enc Encoding
+}
 
-func (*defaultCoder) EncodeToken(target any) string {
+func NewUnencryptedCoder(enc Encoding) Coder {
+	return &defaultCoder{enc: enc}
+}
+
+func (c *defaultCoder) EncodeToken(target any) string {
 	if reflect.ValueOf(target).IsNil() {
 		return ""
 	}
 
-	b, err := json.Marshal(target)
+	b, err := c.enc.Encode(target)
 	if err != nil {
 		panic(err)
 	}
@@ -37,12 +42,12 @@ func (*defaultCoder) EncodeToken(target any) string {
 	return string(b)
 }
 
-func (*defaultCoder) DecodeToken(encodedToken string, target any) (isEmpty bool, err error) {
+func (c *defaultCoder) DecodeToken(encodedToken string, target any) (isEmpty bool, err error) {
 	if encodedToken == "" {
 		isEmpty = true
 	} else {
 		isEmpty = false
-		err = json.Unmarshal([]byte(encodedToken), target)
+		err = c.enc.Decode([]byte(encodedToken), target)
 		if err != nil {
 			err = apirt.NewWrappedException(http.StatusBadRequest, "invalid token", err)
 			return
@@ -53,11 +58,12 @@ func (*defaultCoder) DecodeToken(encodedToken string, target any) (isEmpty bool,
 }
 
 type encryptingCoder struct {
+	enc     Encoding
 	keyName *[20]byte
 	key     *[32]byte
 }
 
-func NewEncryptingCoder() Coder {
+func NewEncryptingCoder(enc Encoding) Coder {
 	var (
 		keyName [20]byte
 		key     [32]byte
@@ -65,6 +71,7 @@ func NewEncryptingCoder() Coder {
 	copy(keyName[:], pcommon.GenerateCryptoRandomBytes(20))
 	copy(key[:], pcommon.GenerateCryptoRandomBytes(32))
 	return &encryptingCoder{
+		enc:     enc,
 		keyName: &keyName,
 		key:     &key,
 	}
@@ -76,7 +83,7 @@ func (c *encryptingCoder) EncodeToken(target any) string {
 	}
 
 	// JSON encode
-	b, err := json.Marshal(target)
+	b, err := c.enc.Encode(target)
 	if err != nil {
 		panic(err)
 	}
@@ -131,7 +138,7 @@ func (c *encryptingCoder) DecodeToken(encodedToken string, target any) (isEmpty 
 	}
 
 	isEmpty = false
-	err = json.Unmarshal(msg, target)
+	err = c.enc.Decode(msg, target)
 	if err != nil {
 		err = apirt.NewWrappedException(http.StatusBadRequest, "invalid token", err)
 		return

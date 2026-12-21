@@ -1,6 +1,6 @@
 package apitoken
 
-var defaultJsonCoder = &defaultCoder{}
+var defaultJsonCoder = NewUnencryptedCoder(DefaultEncoding)
 
 func DecodeToken(encodedToken string, target any) (isEmpty bool, err error) {
 	return defaultJsonCoder.DecodeToken(encodedToken, target)
