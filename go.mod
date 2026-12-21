@@ -1,6 +1,6 @@
 module github.com/mrdude/pcc-rpclib-go
 
-go 1.26.3
+go 1.27.5
 
 require (
 	github.com/barkimedes/go-deepcopy v0.0.0-20220514131651-17c30cfc62df // indirect
