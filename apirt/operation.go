@@ -2,8 +2,13 @@ package apirt
 
 import (
 	"context"
+	"errors"
 	"net/http"
 )
+
+// when returned by an OperationHook, ErrSkipMiddleware indicates
+// that neither the remaining middleware nor the call itself should not be executed
+var ErrSkipMiddleware = errors.New("skip the rest of the middleware")
 
 type OperationInput struct {
 	Header http.Header
@@ -29,6 +34,9 @@ func invokeOperationWithHooks(
 	for _, mwf := range middleware {
 		err = mwf(ctx, w, req)
 		if err != nil {
+			if errors.Is(err, ErrSkipMiddleware) {
+				err = nil
+			}
 			return
 		}
 	}

@@ -38,6 +38,9 @@ type ServerEndpoint struct {
 
 	calls map[CallKey]GeneratedCallHandler
 
+	middleware     []OperationHook
+	callMiddleware map[CallKey][]OperationHook
+
 	DisableInputValidation bool // if true, RPC inputs will not be validated
 
 	// the list of serializers available to this server.
@@ -52,12 +55,23 @@ func NewServerEndpoint(prefix string) *ServerEndpoint {
 	return &ServerEndpoint{
 		prefix: prefix,
 
-		calls: make(map[CallKey]GeneratedCallHandler),
+		calls:          make(map[CallKey]GeneratedCallHandler),
+		callMiddleware: make(map[CallKey][]OperationHook),
 	}
 }
 
 func (ep *ServerEndpoint) Prefix() string {
 	return ep.prefix
+}
+
+// UseHook adds a middleware function to the server.
+func (ep *ServerEndpoint) UseHook(mw OperationHook) {
+	ep.middleware = append(ep.middleware, mw)
+}
+
+// UseCallHook adds a middleware function to the given call on the server.
+func (ep *ServerEndpoint) UseCallHook(key CallKey, mw OperationHook) {
+	ep.callMiddleware[key] = append(ep.callMiddleware[key], mw)
 }
 
 func (ep *ServerEndpoint) BindCall(key CallKey, impl GeneratedCallHandler) {
@@ -100,6 +114,16 @@ func (ep *ServerEndpoint) acceptHeader() string {
 	}
 
 	return str.String()
+}
+
+func (ep *ServerEndpoint) gatherMiddleware(call CallKey) (hooks []OperationHook) {
+	// execute all middleware first
+	hooks = append(hooks, ep.middleware...)
+
+	// execute middleware specific to this call second
+	hooks = append(hooks, ep.callMiddleware[call]...)
+
+	return
 }
 
 func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *http.Request) {
@@ -250,7 +274,7 @@ func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *htt
 	gctx = withErrGroup(gctx, g)
 
 	// execute RPC and write response
-	err = invokeOperationWithHooks(gctx, w, req, nil, impl.ExecuteRPC)
+	err = invokeOperationWithHooks(gctx, w, req, ep.gatherMiddleware(key), impl.ExecuteRPC)
 	if err != nil && !isIgnorableError(err) {
 		pcommon.GetLogger(ctx).Error("hooks failed", zap.String("err.type", reflect.TypeOf(err).String()), zap.Error(err))
 	}
