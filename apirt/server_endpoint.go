@@ -18,8 +18,6 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-type CallHandlerFn func(ctx context.Context, w ResponseWriter, req *Request) (any, error)
-
 type GeneratedCallHandler struct {
 	// create this Operation's parameter object.
 	// if nil, Empty will be used
