@@ -21,3 +21,7 @@ func GetCallKey(ctx context.Context) CallKey {
 
 	return *ser.(*CallKey)
 }
+
+func (key *CallKey) String() string {
+	return key.ApiName + "." + key.OperationName
+}
