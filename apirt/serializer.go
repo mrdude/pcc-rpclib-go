@@ -27,6 +27,7 @@ func GetSerializer(ctx context.Context) *Serializer {
 type Serializer struct {
 	name string
 	mime string
+	q    float64 // a value between 0 and 1 that represents this serializer's priority; higher priority serializers are preferred
 
 	marshalFn   func(v any) ([]byte, error)
 	unmarshalFn func(data []byte, v any) error
@@ -60,6 +61,7 @@ func (ser *Serializer) GetEmptyBody() []byte {
 var jsonSerializer = &Serializer{
 	name:        "json",
 	mime:        "application/json",
+	q:           0.75,
 	marshalFn:   json.Marshal,
 	unmarshalFn: json.Unmarshal,
 	emptyBodyFn: func() []byte {
@@ -70,6 +72,7 @@ var jsonSerializer = &Serializer{
 var blockIOSerializer = &Serializer{
 	name:        "block-io",
 	mime:        "application/x.block-io",
+	q:           0.25,
 	marshalFn:   blockio.Marshal,
 	unmarshalFn: blockio.Unmarshal,
 	emptyBodyFn: func() []byte { return []byte("") },
@@ -78,6 +81,7 @@ var blockIOSerializer = &Serializer{
 var msgpackSerializer = &Serializer{
 	name: "msgpack",
 	mime: "application/msgpack",
+	q:    1.0,
 	marshalFn: func(v any) ([]byte, error) {
 		var buf bytes.Buffer
 		enc := msgpack.NewEncoder(&buf)

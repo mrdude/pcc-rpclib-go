@@ -41,6 +41,13 @@ type ServerEndpoint struct {
 	calls map[CallKey]GeneratedCallHandler
 
 	DisableInputValidation bool // if true, RPC inputs will not be validated
+
+	// the list of serializers available to this server.
+	// the server will not accept the use of nor advertise serializers that aren't
+	// in this list.
+	//
+	// If empty, we will act as though the JSON serializer is available
+	Serializers []*Serializer
 }
 
 func NewServerEndpoint(prefix string) *ServerEndpoint {
@@ -59,6 +66,44 @@ func (ep *ServerEndpoint) BindCall(key CallKey, impl GeneratedCallHandler) {
 	ep.calls[key] = impl
 }
 
+func (ep *ServerEndpoint) serializers() []*Serializer {
+	if len(ep.Serializers) == 0 {
+		return []*Serializer{jsonSerializer}
+	}
+
+	return ep.Serializers
+}
+
+func (ep *ServerEndpoint) findSerializerByMime(mime string) *Serializer {
+	for _, ser := range ep.serializers() {
+		if ser.mime == mime {
+			return ser
+		}
+	}
+
+	return nil
+}
+
+func (ep *ServerEndpoint) acceptHeader() string {
+	var str strings.Builder
+
+	serializers := ep.serializers()
+	for i, ser := range serializers {
+		str.WriteString(ser.mime)
+
+		if ser.q < 1 {
+			str.WriteString(";q=")
+			str.WriteString(strconv.FormatFloat(ser.q, 'f', 3, 64))
+		}
+
+		if isLast := i == len(serializers)-1; !isLast {
+			str.WriteString(",")
+		}
+	}
+
+	return str.String()
+}
+
 func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *http.Request) {
 	// set up stats
 	stats := apistats.NewServerCall()
@@ -68,10 +113,11 @@ func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *htt
 	var ser *Serializer
 	var serializerFound bool
 	if ct := httpReq.Header.Get("Content-Type"); ct == "" {
-		ser, serializerFound = GetDefaultSerializer(), true
+		// no serializer specified; use the default
+		ser, serializerFound = ep.serializers()[0], true
 	} else {
 		ct, _, _ = strings.Cut(ct, ";")
-		ser = FindSerializerByMime(ct, nil)
+		ser = ep.findSerializerByMime(ct)
 		serializerFound = ser != nil
 
 		// if we didn't find a suitable serializer, set "ser"
@@ -198,6 +244,9 @@ func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *htt
 		return
 	}
 
+	// advertise available serializers
+	w.Header().Set("Accept", ep.acceptHeader())
+
 	// create the errgroup
 	g, gctx := errgroup.WithContext(ctx)
 	gctx = withErrGroup(gctx, g)
@@ -232,6 +281,7 @@ func (ep *ServerEndpoint) validateInput(input any) error {
 	return apivalidation.ValidateObject(input)
 }
 
+// TODO export this function?
 func parseCallKey(path string, apiPrefix string) (key CallKey, err error) {
 	path = path[len(apiPrefix)+1:]
 	sp := strings.SplitN(path, "/", 2)
