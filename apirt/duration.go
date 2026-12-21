@@ -2,8 +2,6 @@ package apirt
 
 import (
 	"encoding/json"
-	"errors"
-	"strconv"
 	"time"
 )
 
@@ -14,31 +12,27 @@ type Duration struct {
 	time.Duration
 }
 
-func (d Duration) MarshalJSON() ([]byte, error) {
-	durationMap := map[string]string{
-		"nanos":   strconv.FormatInt(d.Duration.Nanoseconds(), 10),
-		"seconds": strconv.FormatInt(int64(d.Duration.Seconds()), 10),
-	}
+type durationWireFormat struct {
+	Micros  int64 `json:"micros"`
+	Nanos   int64 `json:"nanos"`
+	Seconds int64 `json:"seconds"`
+}
 
-	return json.Marshal(durationMap)
+func (d Duration) MarshalJSON() ([]byte, error) {
+	return json.Marshal(&durationWireFormat{
+		Micros:  d.Duration.Microseconds(),
+		Nanos:   d.Duration.Nanoseconds(),
+		Seconds: int64(d.Duration.Seconds()),
+	})
 }
 
 func (d *Duration) UnmarshalJSON(js []byte) (err error) {
-	var durationMap map[string]string
-	err = json.Unmarshal(js, &durationMap)
+	var wire durationWireFormat
+	err = json.Unmarshal(js, &wire)
 	if err != nil {
 		return
 	}
 
-	if nanosStr, hasNanos := durationMap["nanos"]; hasNanos {
-		nanos, err := strconv.ParseInt(nanosStr, 10, 64)
-		if err != nil {
-			return err
-		}
-
-		d.Duration = time.Duration(nanos) * time.Nanosecond
-		return nil
-	} else {
-		return errors.New("invalid duration")
-	}
+	d.Duration = time.Duration(wire.Micros) * time.Microsecond
+	return nil
 }
