@@ -15,9 +15,9 @@ func TestParseCallKey(t *testing.T) {
 	}
 
 	expected := CallKey{
-		Namespace:     "com.github",
-		ApiName:       "testapi",
-		OperationName: "TestCall",
+		Namespace: "com.github",
+		Service:   "testapi",
+		Operation: "TestCall",
 	}
 
 	diff := deep.Equal(key, expected)

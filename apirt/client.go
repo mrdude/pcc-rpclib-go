@@ -77,9 +77,9 @@ func (cl *Client) buildRequestUrl(req *ClientRequest) (urlStr string) {
 	}
 
 	if req.Call.Namespace == "" {
-		urlStr += fmt.Sprintf("/%s/%s", req.Call.ApiName, req.Call.OperationName)
+		urlStr += fmt.Sprintf("/%s/%s", req.Call.Service, req.Call.Operation)
 	} else {
-		urlStr += fmt.Sprintf("/%s.%s/%s", req.Call.Namespace, req.Call.ApiName, req.Call.OperationName)
+		urlStr += fmt.Sprintf("/%s.%s/%s", req.Call.Namespace, req.Call.Service, req.Call.Operation)
 	}
 	return urlStr
 }
@@ -143,8 +143,8 @@ func (cl *Client) Do(ctx context.Context, g *errgroup.Group, req *ClientRequest,
 	stats := apistats.NewClientCall()
 	defer stats.Submit()
 
-	stats.ApiName = req.Call.ApiName
-	stats.OperationName = req.Call.OperationName
+	stats.ApiName = req.Call.Service
+	stats.OperationName = req.Call.Operation
 
 	// create a span
 	span := apitrace.NewChildSpanFromContext(ctx, zipkin.ClientKind)

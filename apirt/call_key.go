@@ -10,9 +10,9 @@ import (
 const callKeyContextKey = contextKey("call-key")
 
 type CallKey struct {
-	Namespace     string // a reversed domain name. is optional
-	ApiName       string
-	OperationName string
+	Namespace string // a reversed domain name. is optional
+	Service   string
+	Operation string
 }
 
 func WithCallKey(ctx context.Context, key CallKey) context.Context {
@@ -30,10 +30,10 @@ func GetCallKey(ctx context.Context) CallKey {
 
 func (key *CallKey) String() string {
 	if key.Namespace == "" {
-		return fmt.Sprintf("%s/%s", key.ApiName, key.OperationName)
+		return fmt.Sprintf("%s/%s", key.Service, key.Operation)
 	}
 
-	return fmt.Sprintf("%s.%s/%s", key.Namespace, key.ApiName, key.OperationName)
+	return fmt.Sprintf("%s.%s/%s", key.Namespace, key.Service, key.Operation)
 }
 
 // TODO export this function?
@@ -54,12 +54,12 @@ func parseCallKey(path string, apiPrefix string) (key CallKey, err error) {
 	i := strings.LastIndex(sp[0], ".")
 	if i == -1 {
 		key.Namespace = ""
-		key.ApiName = sp[0]
+		key.Service = sp[0]
 	} else {
 		key.Namespace = sp[0][:i]
-		key.ApiName = sp[0][i+1:]
+		key.Service = sp[0][i+1:]
 	}
 
-	key.OperationName = sp[1]
+	key.Operation = sp[1]
 	return
 }
