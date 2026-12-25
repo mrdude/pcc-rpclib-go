@@ -173,7 +173,7 @@ func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *htt
 
 	// wrap types
 	w := wrapResponseWriter(httpWriter, ser, apitrace.GetSpanContext(httpReq.Context()), stats)
-	req := wrapRequest(httpReq, 5*mb)
+	req := wrapRequest(httpReq, ep.validateInput, 5*mb)
 	defer req.Close()
 	ctx := httpReq.Context()
 

@@ -13,13 +13,17 @@ type Request struct {
 	req *http.Request
 
 	body *bufio.Reader
+
+	validate func(input any) error
 }
 
 // TODO use the maxBodyLength parameter
-func wrapRequest(req *http.Request, maxBodyLen int64) *Request {
+func wrapRequest(req *http.Request, validate func(input any) error, maxBodyLen int64) *Request {
 	return &Request{
 		req:  req,
 		body: bufio.NewReader(req.Body),
+
+		validate: validate,
 	}
 }
 
@@ -44,6 +48,12 @@ func (req *Request) UnmarshalBody(v any, ser *Serializer) (err error) {
 	}
 
 	err = ser.Unmarshal(bodyBytes, v)
+	if err != nil {
+		return
+	}
+
+	// validate input
+	err = req.validate(v)
 	if err != nil {
 		return
 	}
@@ -90,6 +100,12 @@ func (req *Request) unmarshalStreamingMessage(v *message) error {
 
 	// decode the message
 	if err = v.Decode(msg); err != nil {
+		return err
+	}
+
+	// validate input
+	err = req.validate(v)
+	if err != nil {
 		return err
 	}
 
