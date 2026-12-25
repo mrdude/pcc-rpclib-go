@@ -5,8 +5,8 @@ import (
 )
 
 type Call struct {
-	StatusCode             int    // the status code of the response
-	ApiName, OperationName string // the call key
+	StatusCode                    int    // the status code of the response
+	Namespace, Service, Operation string // the call key
 
 	side     string        // server or client -- what "side" of the RPC is this?
 	start    time.Time     // when did the call start
@@ -39,7 +39,7 @@ func (call *Call) Submit() {
 		stats.Distribution(&bfly.SchemaRef{
 			Name: fmt.Sprintf("/rpc/%s/sec_latency", call.side),
 			Keys: []string{
-				"com.prztl.home.prpc",
+				call.Namespace,
 				call.ApiName,
 				call.OperationName,
 			},
@@ -49,7 +49,7 @@ func (call *Call) Submit() {
 		reqCount := stats.Counter(&bfly.SchemaRef{
 			Name: fmt.Sprintf("/rpc/%s/requests", call.side),
 			Keys: []string{
-				"com.prztl.home.prpc",
+				call.Namespace,
 				call.ApiName,
 				call.OperationName,
 			},
@@ -67,7 +67,7 @@ func (call *Call) Submit() {
 		resultTypeCount := stats.Counter(&bfly.SchemaRef{
 			Name: fmt.Sprintf("/rpc/%s/%s", call.side, statusCodeType),
 			Keys: []string{
-				"com.prztl.home.prpc",
+				call.Namespace,
 				call.ApiName,
 				call.OperationName,
 			},
@@ -78,7 +78,7 @@ func (call *Call) Submit() {
 		statusCodeCount := stats.Counter(&bfly.SchemaRef{
 			Name: fmt.Sprintf("/rpc/%s/status", call.side),
 			Keys: []string{
-				"com.prztl.home.prpc",
+				call.Namespace,
 				call.ApiName,
 				call.OperationName,
 				fmt.Sprintf("%d", call.StatusCode),

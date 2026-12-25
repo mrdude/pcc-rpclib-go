@@ -143,8 +143,9 @@ func (cl *Client) Do(ctx context.Context, g *errgroup.Group, req *ClientRequest,
 	stats := apistats.NewClientCall()
 	defer stats.Submit()
 
-	stats.ApiName = req.Call.Service
-	stats.OperationName = req.Call.Operation
+	stats.Namespace = req.Call.Namespace
+	stats.Service = req.Call.Service
+	stats.Operation = req.Call.Operation
 
 	// create a span
 	span := apitrace.NewChildSpanFromContext(ctx, zipkin.ClientKind)

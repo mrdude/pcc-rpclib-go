@@ -216,8 +216,9 @@ func (ep *ServerEndpoint) ServeHTTP(httpWriter http.ResponseWriter, httpReq *htt
 		return
 	}
 	ctx = WithCallKey(ctx, key)
-	stats.ApiName = key.Service
-	stats.OperationName = key.Operation
+	stats.Namespace = key.Namespace
+	stats.Service = key.Service
+	stats.Operation = key.Operation
 	ctx = pcommon.WithLoggerContextValue(ctx, pcommon.GetLogger(ctx).With(zap.String("pcc-rpc.call", key.String()))) // attach the call name to the logger
 
 	if span := apitrace.GetSpanContext(httpReq.Context()); span != nil {
