@@ -10,19 +10,24 @@ import (
 
 // Request represents an incoming RPC request being handled by the server
 type Request struct {
-	req *http.Request
+	req  *http.Request
+	body *bodyReader
 
-	body *bufio.Reader
+	maxBodyLen int64
+
+	w http.ResponseWriter
 
 	validate func(input any) error
 }
 
-// TODO use the maxBodyLength parameter
-func wrapRequest(req *http.Request, validate func(input any) error, maxBodyLen int64) *Request {
+func wrapRequest(w http.ResponseWriter, req *http.Request, validate func(input any) error, maxBodyLen int64) *Request {
 	return &Request{
 		req:  req,
-		body: bufio.NewReader(req.Body),
+		body: newBodyReader(req.Body),
 
+		maxBodyLen: maxBodyLen,
+
+		w:        w,
 		validate: validate,
 	}
 }
@@ -37,7 +42,7 @@ func (req *Request) Header() http.Header {
 
 func (req *Request) UnmarshalBody(v any, ser *Serializer) (err error) {
 	var bodyBytes []byte
-	bodyBytes, err = io.ReadAll(req.body) // TODO limit the number of bytes read
+	bodyBytes, err = io.ReadAll(http.MaxBytesReader(req.w, req.body, req.maxBodyLen))
 	if err != nil {
 		return
 	}
@@ -92,8 +97,12 @@ func (req *Request) unmarshalStreamingMessage(v *message) error {
 	}
 
 	// read message
+	if msgLen > uint64(req.maxBodyLen) {
+		return &http.MaxBytesError{Limit: req.maxBodyLen}
+	}
+
 	msg := make([]byte, msgLen)
-	_, err = io.ReadFull(req.body, msg) // TODO limit the number of bytes read
+	_, err = io.ReadFull(req.body, msg)
 	if err != nil {
 		return err
 	}
@@ -110,4 +119,28 @@ func (req *Request) unmarshalStreamingMessage(v *message) error {
 	}
 
 	return nil
+}
+
+type bodyReader struct {
+	r   io.ReadCloser
+	buf *bufio.Reader
+}
+
+func newBodyReader(r io.ReadCloser) *bodyReader {
+	return &bodyReader{
+		r:   r,
+		buf: bufio.NewReader(r),
+	}
+}
+
+func (r *bodyReader) Read(p []byte) (n int, err error) {
+	return r.buf.Read(p)
+}
+
+func (r *bodyReader) ReadByte() (byte, error) {
+	return r.buf.ReadByte()
+}
+
+func (r *bodyReader) Close() error {
+	return r.r.Close()
 }
